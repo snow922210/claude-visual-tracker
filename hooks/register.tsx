@@ -209,7 +209,23 @@ function textBar(percent: number): string {
 // Valeurs lues une seule fois puis gardées en mémoire, pour que chaque
 // affichage coûte le moins possible
 let sessionId = ''
+// Fenêtre de compactage. Juste après le démarrage, le moteur répond encore la
+// limite du modèle (1000k) avant de connaître la vraie (400k): on redemande tant
+// que la réponse n'est pas plus petite que cette limite, puis de loin en loin.
 let compactWindow = 0
+let modelWindow = 0
+let windowAskedAt = 0
+let windowAsks = 0
+const ASK_SOON_MS = 15 * 1000
+const ASK_LATER_MS = 10 * 60 * 1000
+const SOON_ASKS = 8
+
+function isWindowDue(now: number): boolean {
+  if (compactWindow === 0) return true
+  const isSettled = compactWindow < modelWindow || windowAsks >= SOON_ASKS
+  return now - windowAskedAt >= (isSettled ? ASK_LATER_MS : ASK_SOON_MS)
+}
+
 let isCostLoaded = false
 let costOffset = 0
 let costLast = 0
@@ -307,11 +323,25 @@ async function read($: any): Promise<Info> {
   let isUsageRead = false
   try {
     // Le détail du contexte (qui donne la fenêtre de compactage) n'est demandé
-    // qu'une fois: sans lui, la lecture de l'usage est gratuite.
-    const u = compactWindow > 0 ? await $.session.usage() : await $.session.usage({ breakdown: 'summary' })
+    // que de temps en temps: sans lui, la lecture de l'usage est gratuite.
+    const now: number = await $.clock.now()
+    const isAsking = isWindowDue(now)
+    if (isAsking) {
+      windowAskedAt = now
+      windowAsks += 1
+    }
+    const u = isAsking ? await $.session.usage({ breakdown: 'summary' }) : await $.session.usage()
     tokens = u.context.tokens ?? 0
     window = u.context.window ?? 0
     const b = u.context.breakdown
+    // Autre modèle: l'ancienne fenêtre ne vaut plus, la prochaine lecture la redemande
+    if (window > 0 && window !== modelWindow) {
+      if (modelWindow > 0) {
+        compactWindow = 0
+        windowAsks = 0
+      }
+      modelWindow = window
+    }
     if (b && b.rawMaxTokens > 0) compactWindow = b.rawMaxTokens
     if (compactWindow > 0) window = compactWindow
     percent = window > 0 ? Math.round((tokens / window) * 100) : (u.context.percent ?? 0)
@@ -469,6 +499,8 @@ export const register: Register = on => {
   // Rien de lent avant l'app: la mise à jour se fait à côté
   on('session.start', async ($, e, next) => {
     background(refresh($))
+    // La vraie fenêtre de contexte arrive un peu après le démarrage
+    $.clock.after(ASK_SOON_MS + 1000, () => background(update($)))
     return next(e)
   })
 
