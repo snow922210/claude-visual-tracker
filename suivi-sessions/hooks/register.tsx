@@ -497,10 +497,13 @@ export const register: Register = on => {
     // Sur le bureau, « xs » vaut 8 px et un cran chiffré 10 px: -0,5 reprend
     // 5 des 12 px de l'app, pour un écart égal des deux côtés. Ailleurs, les
     // crans nommés valent 0 ligne en hauteur: rien à reprendre.
-    const isTight = isRuled && e.surface === 'desktop'
+    // Entre deux sessions, « lg » (28 px sur le bureau) était un peu trop: 2 crans
+    // font 20 px, assez pour les distinguer des 12 px qui séparent titre et étapes.
+    const isDesk = e.surface === 'desktop'
+    const isTight = isRuled && isDesk
     return (
       <Box flexDirection="column" width="100%" paddingX={2} marginBottom={isTight ? -0.5 : undefined} gap="xs">
-        <Box flexDirection="column" width="100%" gap="lg">
+        <Box flexDirection="column" width="100%" gap={isDesk ? 2 : 'lg'}>
           {visible.map(row)}
           {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}
         </Box>

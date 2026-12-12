@@ -191,6 +191,18 @@ test('autour du trait, un petit écart égal des deux côtés, sur le bureau seu
   expect(await pulls('desktop')).toEqual([[], ['xs']])
 })
 
+test('entre deux sessions, 20 px sur le bureau, une ligne au terminal', async ($, on) => {
+  engine(on, [other({}), kid({})], '')
+  const between = async (surface: string) => {
+    const ui = await open($, surface)
+    const gaps = (await ui.findAll({ type: 'Box' })).filter((x: any) => x.props.flexDirection === 'column' && x.props.paddingX === undefined && x.props.width === '100%' && x.props.gap !== 'sm').map((x: any) => x.props.gap)
+    await ui.unmount()
+    return gaps
+  }
+  expect(await between('desktop')).toEqual([2])
+  expect(await between('terminal')).toEqual(['lg'])
+})
+
 test('le bandeau passe au-dessus des autres mods', async ($: any) => {
   const row = (plugin: string) => ({ plugin, tree: { type: 'Box', props: {}, children: [{ type: 'Text', props: {}, children: [plugin] }] } })
   const ui = await $.ui.mount({ ...bandOf(false), component: 'AbovePromptList', surface: 'desktop', props: { ...bandOf(false).props, rows: ['ligne-statut', 'autre', 'suivi-sessions'].map(row) } })
