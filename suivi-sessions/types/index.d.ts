@@ -11,8 +11,7 @@ export type Row = {
   isHere: boolean // la session où l'on se trouve
   past: number // nombre d'étapes finies
   now: string // nom de l'étape en cours ('' si inconnu)
-  next: string // nom de l'étape suivante ('' s'il n'y en a pas)
-  after: number // nombre d'étapes après la suivante
+  rest: string[] // noms des étapes restantes, dans l'ordre
 }
 
 declare module 'claude-code' {

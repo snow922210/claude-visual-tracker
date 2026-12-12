@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { modelLabel } from './model'
 import { applyLines, applyPlan, split } from './plan'
+import { strip, widthOf } from './strip'
 
 const items = ['Lire', 'Reproduire', 'Corriger', 'Murs', 'Mesures', 'Planche'].map((content, i) => ({
   content,
@@ -13,14 +14,22 @@ const call = (id: string, input: unknown) =>
 
 test('la liste suit avance, fini et départ', () => {
   let p = applyPlan([], { items })
-  expect(split(p)).toEqual({ past: 0, now: 'Lire', next: 'Reproduire', after: 4 })
+  expect(split(p)).toEqual({ past: 0, now: 'Lire', rest: ['Reproduire', 'Corriger', 'Murs', 'Mesures', 'Planche'] })
   p = applyPlan(p, { advance: true })
-  expect(split(p)).toEqual({ past: 1, now: 'Reproduire', next: 'Corriger', after: 3 })
+  expect(split(p)).toEqual({ past: 1, now: 'Reproduire', rest: ['Corriger', 'Murs', 'Mesures', 'Planche'] })
   p = applyPlan(p, { done: [2, 3], start: 4 })
-  expect(split(p)).toEqual({ past: 3, now: 'Murs', next: 'Mesures', after: 1 })
+  expect(split(p)).toEqual({ past: 3, now: 'Murs', rest: ['Mesures', 'Planche'] })
   p = applyPlan(applyPlan(p, { advance: true }), { advance: true })
-  expect(split(p)).toEqual({ past: 5, now: 'Planche', next: '', after: 0 })
-  expect(split(applyPlan(p, { advance: true }))).toEqual({ past: 5, now: 'Planche', next: '', after: 0 })
+  expect(split(p)).toEqual({ past: 5, now: 'Planche', rest: [] })
+  expect(split(applyPlan(p, { advance: true }))).toEqual({ past: 5, now: 'Planche', rest: [] })
+})
+
+test('la liste qui défile porte toutes les étapes, sans balise venue d un nom', () => {
+  const s = strip(['Lire <b>', 'Murs & sols'])
+  expect(s.split('Lire &lt;b&gt;').length - 1).toBe(2)
+  expect(s.split('Murs &amp; sols').length - 1).toBe(2)
+  expect(s.includes('.s:hover{animation-play-state:paused}')).toBe(true)
+  expect(widthOf('é')).toBe(widthOf('e'))
 })
 
 test('un appel écrit deux fois ne compte qu une fois, une ligne coupée est ignorée', () => {
@@ -95,14 +104,14 @@ async function words($: any, surface: string, isWorking = false): Promise<string
   return text
 }
 
-test('une session qui travaille montre l étape en cours et la suivante', async ($, on) => {
+test('une session qui travaille montre l étape en cours', async ($, on) => {
   engine(on, [kid({})], `${call('a', { items })}\n${call('b', { done: [1, 2], start: 3 })}\n`)
-  expect(await words($, 'desktop')).toBe('Style D | Sonnet 5.5 · Moyen | Corriger | Murs')
+  expect(await words($, 'desktop')).toBe('Style D | Sonnet 5.5 · Moyen | Corriger')
 })
 
 test('le terminal, sans dessin, écrit des signes', async ($, on) => {
   engine(on, [kid({})], `${call('a', { items })}\n${call('b', { done: [1, 2], start: 3 })}\n`)
-  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▰▰▱▱▱▱ | ◐ | Corriger | → | ○ | Murs')
+  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▰▰▱▱▱▱ | ◐ | Corriger | → | ○ Murs  ○ Mesures  ○ Planche')
 })
 
 const OTHER = 'local_dddddddd'
@@ -115,14 +124,14 @@ test('toute session en cours s affiche, même lancée d ailleurs', async ($, on)
 
 test('cette session s affiche en premier, avec (ici), pendant qu elle travaille', async ($, on) => {
   engine(on, [other({})], '', `${call('a', { items })}\n`)
-  expect(await words($, 'terminal', true)).toBe('Ma session | (ici) | │ | Opus 5.5 · Extra | ▱▱▱▱▱▱ | ◐ | Lire | → | ○ | Reproduire | Autre | ◐')
+  expect(await words($, 'terminal', true)).toBe('Ma session | (ici) | │ | Opus 5.5 · Extra | ▱▱▱▱▱▱ | ◐ | Lire | → | ○ Reproduire  ○ Corriger  ○ Murs  ○ Mesures  ○ Planche | Autre | ◐')
   expect(await words($, 'desktop', false)).toBe('Autre')
 })
 
 test('cette session s affiche même seule, et (ici) est en gras comme l étape en cours', async ($, on) => {
   engine(on, [], '', `${call('a', { items })}\n`)
   const ui = await open($, 'desktop', true)
-  expect(await said(ui)).toBe('Ma session | (ici) | Opus 5.5 · Extra | Lire | Reproduire')
+  expect(await said(ui)).toBe('Ma session | (ici) | Opus 5.5 · Extra | Lire')
   const look = (await ui.findAll({ type: 'Text' })).filter((x: any) => x.text === '(ici)' || x.text === 'Lire').map((x: any) => [x.props.weight, x.props.color])
   expect(look).toEqual([['medium', undefined], ['medium', undefined]])
   await ui.unmount()
@@ -219,12 +228,12 @@ test('une session finie ou arrêtée le dit', async ($, on) => {
 test('une session à qui la principale a écrit est suivie, même lancée par une autre', async ($, on) => {
   const own = JSON.stringify({ message: { content: [{ type: 'tool_use', id: 'x', name: 'SendMessage', input: { to: KID, message: 'go' } }] } })
   engine(on, [kid({ startedBy: 'local_x' })], `${call('a', { items })}\n`, `${own}\n`)
-  expect(await words($, 'desktop')).toBe('Style D | Sonnet 5.5 · Moyen | Lire | Reproduire')
+  expect(await words($, 'desktop')).toBe('Style D | Sonnet 5.5 · Moyen | Lire')
 })
 
 test('une session à l arrêt avec des étapes restantes est en attente', async ($, on) => {
   engine(on, [kid({ state: 'idle' })], `${call('a', { items })}\n`)
-  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▱▱▱▱▱▱ | ◔ | Lire | → | ○ | Reproduire')
+  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▱▱▱▱▱▱ | ◔ | Lire | → | ○ Reproduire  ○ Corriger  ○ Murs  ○ Mesures  ○ Planche')
 })
 
 test('une session close qui a fini sa liste est dite finie', async ($, on) => {

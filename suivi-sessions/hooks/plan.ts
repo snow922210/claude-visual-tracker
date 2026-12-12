@@ -60,13 +60,13 @@ export function applyLines(plan: Plan, text: string, seen: Set<string>): Plan {
   return steps
 }
 
-export function split(plan: Plan): { past: number; now: string; next: string; after: number } {
+export function split(plan: Plan): { past: number; now: string; rest: string[] } {
   const past = plan.filter(s => s.state === 'completed').length
   // Liste finie: la dernière étape garde son nom à l'écran. Une session relancée
   // sans nouvelle liste, ou finie, ne perd pas ce qu'elle faisait.
-  if (plan.length > 0 && past === plan.length) return { past: past - 1, now: plan[past - 1]?.text ?? '', next: '', after: 0 }
+  if (plan.length > 0 && past === plan.length) return { past: past - 1, now: plan[past - 1]?.text ?? '', rest: [] }
   const todo = plan.filter(s => s.state === 'pending').map(s => s.text)
   // Entre deux étapes, aucune n'est marquée en cours: la suivante en tient lieu
   const now = plan.find(s => s.state === 'in_progress')?.text ?? todo.shift() ?? ''
-  return { past, now, next: todo[0] ?? '', after: Math.max(0, todo.length - 1) }
+  return { past, now, rest: todo }
 }

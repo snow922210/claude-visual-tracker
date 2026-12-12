@@ -5,8 +5,9 @@ import type { Mark, Row } from '../types'
 import { modelLabel } from './model'
 import { applyLines, split } from './plan'
 import type { Plan } from './plan'
+import { strip, STRIP_H } from './strip'
 
-const rows = atom({ plugin: 'suivi-sessions', key: 'rows' } as const, [], { shape: 'rows-4' })
+const rows = atom({ plugin: 'suivi-sessions', key: 'rows' } as const, [], { shape: 'rows-5' })
 
 // Mêmes textes et couleurs que la ligne de statut (mod claude-visual-tracker)
 const RUN = '#D97757' // orange de Claude: en cours
@@ -319,9 +320,8 @@ const CHECK = 'M4.3 7.2L6.2 9.1L9.8 5.1'
 const QUESTION = 'M5.2 5.4A1.8 1.8 0 1 1 7.6 7.1Q7 7.4 7 8'
 const TURN = '<animateTransform attributeName="transform" type="rotate" from="0 7 7" to="360 7 7" dur="1s" repeatCount="indefinite"/>'
 
-const ICON: Record<Mark | 'todo', string> = {
+const ICON: Record<Mark, string> = {
   working: svg(14, 14, ring(GREY, 0.28, 2.2) + line('M7 1.4A5.6 5.6 0 0 1 12.6 7', RUN, 2.2, TURN)),
-  todo: svg(14, 14, ring(GREY, 0.6)),
   pause: svg(14, 14, ring(GREY, 0.9) + line('M7 4V7.2L9 8.4', GREY, 1.5)),
   ask: svg(14, 14, disc(ASK) + line(QUESTION, INSIDE, 1.6) + dot(10)),
   stop: svg(14, 14, disc(STOP) + line('M7 3.9V7.6', INSIDE, 1.8) + dot(10.1)),
@@ -331,9 +331,9 @@ const ICON: Record<Mark | 'todo', string> = {
 const ARROW = svg(16, 14, line('M2 7H13M10 4L13 7L10 10', GREY, 1.2))
 const CROSS = svg(14, 17, `<path d="M3.5 6.5L10.5 13.5M10.5 6.5L3.5 13.5" fill="none" stroke="${LABEL}" stroke-width="1.4" stroke-linecap="round"/>`)
 // Trait entre ce bandeau et la ligne de statut. L'app borne un dessin à la largeur
-// disponible (max-width: 100%): 4096 px donnent donc toujours toute la largeur.
-const RULE_W = 4096
-const RULE = `<svg xmlns="http://www.w3.org/2000/svg" width="${RULE_W}" height="1" viewBox="0 0 ${RULE_W} 1" preserveAspectRatio="none"><rect width="${RULE_W}" height="1" fill="${BAR}"/></svg>`
+// disponible (max-width: 100%): 4096 px donnent donc toujours toute la place.
+const FULL = 4096
+const RULE = `<svg xmlns="http://www.w3.org/2000/svg" width="${FULL}" height="1" viewBox="0 0 ${FULL} 1" preserveAspectRatio="none"><rect width="${FULL}" height="1" fill="${BAR}"/></svg>`
 const SEP = svg(5, 14, `<rect x="2" y="0" width="1" height="14" fill="${BAR}"/>`)
 
 // Cran de l'étape en cours: la couleur de son logo
@@ -342,7 +342,7 @@ const NOTCH: Record<Mark, string> = { working: RUN, ask: ASK, stop: STOP, pause:
 // Au travail, le cran en cours respire, comme le rond qui tourne à côté
 const PULSE = '<animate attributeName="fill-opacity" values="1;0.35;1" dur="1.6s" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.4 0 0.6 1;0.4 0 0.6 1" repeatCount="indefinite"/>'
 
-const stepsOf = (r: Row) => (r.now ? r.past + 1 + (r.next ? 1 : 0) + r.after : 0)
+const stepsOf = (r: Row) => (r.now ? r.past + 1 + r.rest.length : 0)
 
 // Barre des étapes: un cran par étape. Faites en gris clair, en cours dans la
 // couleur de l'état, à venir en gris foncé.
@@ -364,6 +364,8 @@ const GLYPH: Record<Mark, string> = { working: '◐', ask: '◉', stop: '⊖', e
 const INK: Record<Mark, string | undefined> = { working: undefined, ask: ASK, stop: STOP, end: undefined, done: undefined, pause: undefined }
 
 const RANK: Record<Mark, number> = { ask: 0, stop: 1, working: 2, end: 3, pause: 4, done: 5 }
+
+const REST_W = 18 // place gardée aux étapes restantes, même après une longue étape en cours
 
 const ME = 'suivi-sessions'
 const STATUS = 'ligne-statut' // le mod voisin, dans le même dépôt
@@ -425,17 +427,19 @@ export const register: Register = on => {
     const { Box, Text, Button } = ui
     // Le terminal ne dessine pas: des signes à la place
     const Svg = e.surface === 'terminal' ? undefined : ui.Svg
+    // Seule l'application de bureau laisse un dessin réagir au pointeur
+    const canRun = e.surface === 'desktop'
     const draw = (key: string, source: string, alt: string, w: number, glyph: string, color = LABEL) => (
       <Box key={key} flexShrink={0}>
         {Svg ? <Svg source={source} alt={alt} width={w} height={14} /> : <Text size="caption" color={color}>{glyph}</Text>}
       </Box>
     )
     // Première ligne: qui (titre, modèle, effort). Seconde: où elle en est.
-    // Quand la place manque, l'étape suivante puis l'étape en cours se raccourcissent
+    // L'étape en cours reste en place; les suivantes défilent dans ce qui reste de la ligne.
     const row = (r: Row) => {
       const isOver = r.mark === 'end' || r.mark === 'done'
       const total = stepsOf(r)
-      const made = r.past + (isOver && !r.next ? 1 : 0)
+      const made = r.past + (isOver && !r.rest.length ? 1 : 0)
       return (
         <Box key={r.id} flexDirection="column" gap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" gap={2} width="100%">
@@ -470,11 +474,16 @@ export const register: Register = on => {
                 <Text size="caption" maxLines={1} weight="medium" color={INK[r.mark]}>{r.now}</Text>
               </Box>
             ) : null}
-            {!isOver && r.next ? draw('arrow', ARROW, 'puis', 16, '→') : null}
-            {!isOver && r.next ? draw('todo', ICON.todo, 'pas encore fait', 14, '○') : null}
-            {!isOver && r.next ? (
-              <Box flexShrink={3} minWidth={0} overflow="hidden">
-                <Text size="caption" maxLines={1} color={LABEL}>{r.next}</Text>
+            {!isOver && r.rest.length > 0 ? (
+              <Box key="rest" flexDirection="row" alignItems="center" gap={canRun ? 0 : 1} width={0} minWidth={REST_W} flexGrow={1} overflow="hidden">
+                {draw('arrow', ARROW, 'puis', 16, '→')}
+                <Box flexGrow={1} width={0} overflow="hidden">
+                  {canRun ? (
+                    <Svg source={strip(r.rest)} alt={`Ensuite : ${r.rest.join(', ')}`} width={FULL} height={STRIP_H} isInteractive />
+                  ) : (
+                    <Text size="caption" maxLines={1} color={LABEL}>{r.rest.map(s => `○ ${s}`).join('  ')}</Text>
+                  )}
+                </Box>
               </Box>
             ) : null}
           </Box>
@@ -488,7 +497,7 @@ export const register: Register = on => {
         {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}
         {isRuled ? (
           <Box width="100%" overflow="hidden">
-            {Svg ? <Svg source={RULE} alt="" width={RULE_W} height={1} /> : <Text color={BAR} maxLines={1}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 4))}</Text>}
+            {Svg ? <Svg source={RULE} alt="" width={FULL} height={1} /> : <Text color={BAR} maxLines={1}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 4))}</Text>}
           </Box>
         ) : null}
       </Box>
