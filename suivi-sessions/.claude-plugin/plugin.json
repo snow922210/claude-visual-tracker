@@ -1,6 +1,6 @@
 {
   "name": "suivi-sessions",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Suit les sessions en cours, celle-ci comprise : étape en cours, étape suivante",
   "types": "./types/index.d.ts"
 }

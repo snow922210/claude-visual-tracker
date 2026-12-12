@@ -3,12 +3,16 @@
 // dessin: le mod ne travaille pas pendant qu'elle défile.
 const INK = '#9b9b98'
 const RING = '<circle cx="7" cy="8" r="5.6" fill="none" stroke="#8a8a8a" stroke-opacity="0.6" stroke-width="1.6"/>'
+// La même flèche qu'entre l'étape en cours et la suivante, centrée sur 16 px
+const ARROW = '<path d="M2 8H13M10 5L13 8L10 11" fill="none" stroke="#8a8a8a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'
 
 export const STRIP_H = 16
 const FADE = 8 // marge de gauche, où le texte s'efface en sortant
 const TEXT_X = 22 // du bord du rond au texte, comme dans le reste du bandeau
-const GAP = 20 // entre deux étapes
-const LOOP = 48 // avant que la liste recommence
+const BEFORE = 6 // du texte à la flèche, comme après l'étape en cours
+const ARROW_W = 16
+const AFTER = 8 // de la flèche au rond suivant, comme après l'étape en cours
+const LOOP = 48 // avant que la liste recommence: pas de flèche, la dernière ne mène pas à la première
 const PX_PER_S = 30
 const HOLD_S = 1.5 // arrêt au départ, le temps de lire la première
 
@@ -48,11 +52,15 @@ const safe = (text: string) => text.replace(/[&<>]/g, c => SAFE[c] ?? c)
 export function strip(items: readonly string[]): string {
   let x = 0
   let body = ''
-  for (const item of items) {
+  items.forEach((item, i) => {
+    if (i > 0) {
+      body += `<g transform="translate(${x + BEFORE} 0)">${ARROW}</g>`
+      x += BEFORE + ARROW_W + AFTER
+    }
     body += `<g transform="translate(${x} 0)">${RING}<text x="${TEXT_X}" y="13">${safe(item)}</text></g>`
-    x += TEXT_X + widthOf(item) + GAP
-  }
-  const end = x - GAP
+    x += TEXT_X + widthOf(item)
+  })
+  const end = x
   const turn = end + LOOP // un tour complet: la copie arrive pile à la place de l'original
   const total = FADE + turn + end
   // La largeur de l'écran du dessin est celle que le bandeau lui laisse

@@ -32,6 +32,13 @@ test('la liste qui défile porte toutes les étapes, sans balise venue d un nom'
   expect(widthOf('é')).toBe(widthOf('e'))
 })
 
+test('une flèche entre deux étapes qui défilent, aucune là où la liste recommence', () => {
+  const arrows = (s: string) => s.split('M2 8H13').length - 1
+  // Deux exemplaires de la liste: l'original et la copie qui le suit
+  expect(arrows(strip(['Lire', 'Murs', 'Planche']))).toBe(4)
+  expect(arrows(strip(['Lire']))).toBe(0)
+})
+
 test('un appel écrit deux fois ne compte qu une fois, une ligne coupée est ignorée', () => {
   const text = [call('a', { items }), call('b', { advance: true }), call('b', { advance: true }), call('c', { advance: true }).slice(0, 60)].join('\n')
   expect(split(applyLines([], text, new Set())).now).toBe('Reproduire')
@@ -111,7 +118,7 @@ test('une session qui travaille montre l étape en cours', async ($, on) => {
 
 test('le terminal, sans dessin, écrit des signes', async ($, on) => {
   engine(on, [kid({})], `${call('a', { items })}\n${call('b', { done: [1, 2], start: 3 })}\n`)
-  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▰▰▱▱▱▱ | ◐ | Corriger | → | ○ Murs  ○ Mesures  ○ Planche')
+  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▰▰▱▱▱▱ | ◐ | Corriger | → | ○ Murs → ○ Mesures → ○ Planche')
 })
 
 const OTHER = 'local_dddddddd'
@@ -124,7 +131,7 @@ test('toute session en cours s affiche, même lancée d ailleurs', async ($, on)
 
 test('cette session s affiche en premier, avec (ici), pendant qu elle travaille', async ($, on) => {
   engine(on, [other({})], '', `${call('a', { items })}\n`)
-  expect(await words($, 'terminal', true)).toBe('Ma session | (ici) | │ | Opus 5.5 · Extra | ▱▱▱▱▱▱ | ◐ | Lire | → | ○ Reproduire  ○ Corriger  ○ Murs  ○ Mesures  ○ Planche | Autre | ◐')
+  expect(await words($, 'terminal', true)).toBe('Ma session | (ici) | │ | Opus 5.5 · Extra | ▱▱▱▱▱▱ | ◐ | Lire | → | ○ Reproduire → ○ Corriger → ○ Murs → ○ Mesures → ○ Planche | Autre | ◐')
   expect(await words($, 'desktop', false)).toBe('Autre')
 })
 
@@ -233,7 +240,7 @@ test('une session à qui la principale a écrit est suivie, même lancée par un
 
 test('une session à l arrêt avec des étapes restantes est en attente', async ($, on) => {
   engine(on, [kid({ state: 'idle' })], `${call('a', { items })}\n`)
-  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▱▱▱▱▱▱ | ◔ | Lire | → | ○ Reproduire  ○ Corriger  ○ Murs  ○ Mesures  ○ Planche')
+  expect(await words($, 'terminal')).toBe('Style D | │ | Sonnet 5.5 · Moyen | ▱▱▱▱▱▱ | ◔ | Lire | → | ○ Reproduire → ○ Corriger → ○ Murs → ○ Mesures → ○ Planche')
 })
 
 test('une session close qui a fini sa liste est dite finie', async ($, on) => {

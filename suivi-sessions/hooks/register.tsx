@@ -481,7 +481,7 @@ export const register: Register = on => {
                   {canRun ? (
                     <Svg source={strip(r.rest)} alt={`Ensuite : ${r.rest.join(', ')}`} width={FULL} height={STRIP_H} isInteractive />
                   ) : (
-                    <Text size="caption" maxLines={1} color={LABEL}>{r.rest.map(s => `○ ${s}`).join('  ')}</Text>
+                    <Text size="caption" maxLines={1} color={LABEL}>{r.rest.map(s => `○ ${s}`).join(' → ')}</Text>
                   )}
                 </Box>
               </Box>
@@ -491,10 +491,14 @@ export const register: Register = on => {
       )
     }
 
+    // Entre deux sessions, un grand écart; autour du trait, un petit (mesuré le
+    // 12/12 sur capture: 35 px de chaque côté avec « lg », trop)
     return (
-      <Box flexDirection="column" width="100%" paddingX={2} paddingBottom={isRuled ? 'lg' : undefined} gap="lg">
-        {visible.map(row)}
-        {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}
+      <Box flexDirection="column" width="100%" paddingX={2} paddingBottom={isRuled ? 'sm' : undefined} gap="sm">
+        <Box flexDirection="column" width="100%" gap="lg">
+          {visible.map(row)}
+          {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}
+        </Box>
         {isRuled ? (
           <Box width="100%" overflow="hidden">
             {Svg ? <Svg source={RULE} alt="" width={FULL} height={1} /> : <Text color={BAR} maxLines={1}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 4))}</Text>}

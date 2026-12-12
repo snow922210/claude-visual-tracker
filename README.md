@@ -138,7 +138,7 @@ Un mod séparé, dans le même dépôt : un petit bandeau au-dessus de la zone d
 - **Deuxième ligne** : une barre avec un cran par étape, puis le logo de l'état, l'étape en cours et la suivante. Un logo plein veut dire que c'est à toi d'agir : jaune si la session attend une réponse, rouge si elle s'est arrêtée, vert si elle a fini.
 - La session où tu te trouves vient en premier, avec `(ici)` en gras, seulement pendant qu'elle travaille.
 - Le bandeau se place au-dessus de la ligne de statut, séparé d'elle par un trait fin.
-- L'étape en cours reste en place ; toutes les suivantes sont sur la même ligne. Quand elles ne rentrent pas, elles défilent, et s'arrêtent sous la souris (application de bureau).
+- L'étape en cours reste en place ; toutes les suivantes sont sur la même ligne, séparées par des flèches. Quand elles ne rentrent pas, elles défilent, et s'arrêtent sous la souris (application de bureau).
 - Rien ne s'affiche quand aucune session ne tourne. Quatre sessions au plus : celle-ci, puis celles qui t'attendent.
 - **Ce qu'il lit et mémorise.** Il lit la liste des sessions de l'app et l'historique local de ces sessions, pour y trouver leurs étapes. Il ne mémorise que les sessions affichées ou masquées, pour les 30 sessions principales les plus récentes. Rien ne sort de ton ordinateur.
 - Il lui faut l'app de bureau Claude : la liste d'étapes vient d'elle.
