@@ -17,7 +17,6 @@ const INSIDE = '#1f1e1d' // signe posé sur un logo plein
 const GREY = '#8a8a8a'
 const LABEL = '#9b9b98'
 const TITLE = '#c9c8c0'
-const HERE = '#ffffff' // « (ici) »: la session où l'on se trouve
 const BAR = '#5a5a58'
 const TODO = '#4a4a48' // cran d'une étape à venir
 
@@ -331,6 +330,10 @@ const ICON: Record<Mark | 'todo', string> = {
 }
 const ARROW = svg(16, 14, line('M2 7H13M10 4L13 7L10 10', GREY, 1.2))
 const CROSS = svg(14, 17, `<path d="M3.5 6.5L10.5 13.5M10.5 6.5L3.5 13.5" fill="none" stroke="${LABEL}" stroke-width="1.4" stroke-linecap="round"/>`)
+// Trait entre ce bandeau et la ligne de statut. L'app borne un dessin à la largeur
+// disponible (max-width: 100%): 4096 px donnent donc toujours toute la largeur.
+const RULE_W = 4096
+const RULE = `<svg xmlns="http://www.w3.org/2000/svg" width="${RULE_W}" height="1" viewBox="0 0 ${RULE_W} 1" preserveAspectRatio="none"><rect width="${RULE_W}" height="1" fill="${BAR}"/></svg>`
 const SEP = svg(5, 14, `<rect x="2" y="0" width="1" height="14" fill="${BAR}"/>`)
 
 // Cran de l'étape en cours: la couleur de son logo
@@ -361,6 +364,11 @@ const GLYPH: Record<Mark, string> = { working: '◐', ask: '◉', stop: '⊖', e
 const INK: Record<Mark, string | undefined> = { working: undefined, ask: ASK, stop: STOP, end: undefined, done: undefined, pause: undefined }
 
 const RANK: Record<Mark, number> = { ask: 0, stop: 1, working: 2, end: 3, pause: 4, done: 5 }
+
+const ME = 'suivi-sessions'
+const STATUS = 'ligne-statut' // le mod voisin, dans le même dépôt
+const nameOf = (plugin: string) => plugin.split('@')[0]
+const loaded = { plugin: 'engine', key: 'plugins' } as const
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -411,6 +419,8 @@ export const register: Register = on => {
     // Trop de sessions: celle-ci, puis celles qui attendent, sont arrêtées ou travaillent d'abord
     const urgent = [...list].sort((a, b) => Number(b.isHere) - Number(a.isHere) || RANK[a.mark] - RANK[b.mark]).slice(0, MAX_ROWS)
     const visible = list.filter(r => urgent.includes(r))
+    const { value: plugins } = await $.state.get(loaded)
+    const isRuled = (plugins ?? []).some(p => nameOf(p.name) === STATUS && p.state === 'enabled')
     const ui: any = $.ui.resolve(e)
     const { Box, Text, Button } = ui
     // Le terminal ne dessine pas: des signes à la place
@@ -435,7 +445,7 @@ export const register: Register = on => {
               </Box>
               {r.isHere ? (
                 <Box flexShrink={0}>
-                  <Text size="caption" maxLines={1} color={HERE}>(ici)</Text>
+                  <Text size="caption" maxLines={1} weight="medium">(ici)</Text>
                 </Box>
               ) : null}
             </Box>
@@ -473,10 +483,22 @@ export const register: Register = on => {
     }
 
     return (
-      <Box flexDirection="column" width="100%" paddingX={2} gap="lg">
+      <Box flexDirection="column" width="100%" paddingX={2} paddingBottom={isRuled ? 'lg' : undefined} gap="lg">
         {visible.map(row)}
         {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}
+        {isRuled ? (
+          <Box width="100%" overflow="hidden">
+            {Svg ? <Svg source={RULE} alt="" width={RULE_W} height={1} /> : <Text color={BAR} maxLines={1}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 4))}</Text>}
+          </Box>
+        ) : null}
       </Box>
     )
+  })
+
+  // Ce bandeau d'abord, au-dessus de la ligne de statut et des autres mods
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
+    const isMine = (r: { plugin: string }) => nameOf(r.plugin) === ME
+    const order = [...e.props.rows.filter(isMine), ...e.props.rows.filter(r => !isMine(r))]
+    return next({ ...e, props: { ...e.props, rows: order } })
   })
 }

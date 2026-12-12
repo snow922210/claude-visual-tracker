@@ -67,7 +67,8 @@ A separate mod in the same repository: a small band above the prompt box that fo
 
 - **First line**: the session's title, its model and effort, and a cross to hide it. A hidden session comes back the next time it works.
 - **Second line**: a bar with one notch per step, then a state icon, the step in progress and the next one. Solid icons mean it is your turn: yellow when the session waits for an answer, red when it stopped, green when it is finished.
-- The session you are in comes first, marked `(ici)` (“here”) in white, and only while it works.
+- The session you are in comes first, marked `(ici)` (“here”) in bold, and only while it works.
+- The band sits above the status line, with a thin rule between the two.
 - Nothing is shown when no session is running. Four sessions at most: this one, then the ones waiting for you.
 - **What it reads and stores.** It reads the app's session list and the local history files of those sessions, to find their steps. It stores only which sessions are shown or hidden, for the 30 most recent main sessions. Nothing leaves your computer.
 - It needs the Claude desktop app: the step list comes from there.
@@ -134,7 +135,8 @@ Un mod séparé, dans le même dépôt : un petit bandeau au-dessus de la zone d
 
 - **Première ligne** : le titre de la session, son modèle et son effort, et une croix pour la masquer. Une session masquée revient la prochaine fois qu'elle travaille.
 - **Deuxième ligne** : une barre avec un cran par étape, puis le logo de l'état, l'étape en cours et la suivante. Un logo plein veut dire que c'est à toi d'agir : jaune si la session attend une réponse, rouge si elle s'est arrêtée, vert si elle a fini.
-- La session où tu te trouves vient en premier, avec `(ici)` en blanc, seulement pendant qu'elle travaille.
+- La session où tu te trouves vient en premier, avec `(ici)` en gras, seulement pendant qu'elle travaille.
+- Le bandeau se place au-dessus de la ligne de statut, séparé d'elle par un trait fin.
 - Rien ne s'affiche quand aucune session ne tourne. Quatre sessions au plus : celle-ci, puis celles qui t'attendent.
 - **Ce qu'il lit et mémorise.** Il lit la liste des sessions de l'app et l'historique local de ces sessions, pour y trouver leurs étapes. Il ne mémorise que les sessions affichées ou masquées, pour les 30 sessions principales les plus récentes. Rien ne sort de ton ordinateur.
 - Il lui faut l'app de bureau Claude : la liste d'étapes vient d'elle.

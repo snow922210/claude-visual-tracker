@@ -119,12 +119,12 @@ test('cette session s affiche en premier, avec (ici), pendant qu elle travaille'
   expect(await words($, 'desktop', false)).toBe('Autre')
 })
 
-test('cette session s affiche même seule, et (ici) est blanc', async ($, on) => {
-  engine(on, [], '')
+test('cette session s affiche même seule, et (ici) est en gras comme l étape en cours', async ($, on) => {
+  engine(on, [], '', `${call('a', { items })}\n`)
   const ui = await open($, 'desktop', true)
-  expect(await said(ui)).toBe('Ma session | (ici) | Opus 5.5 · Extra')
-  const here = (await ui.findAll({ type: 'Text' })).filter((x: any) => x.text === '(ici)')
-  expect(here.map((x: any) => x.props.color)).toEqual(['#ffffff'])
+  expect(await said(ui)).toBe('Ma session | (ici) | Opus 5.5 · Extra | Lire | Reproduire')
+  const look = (await ui.findAll({ type: 'Text' })).filter((x: any) => x.text === '(ici)' || x.text === 'Lire').map((x: any) => [x.props.weight, x.props.color])
+  expect(look).toEqual([['medium', undefined], ['medium', undefined]])
   await ui.unmount()
   expect(await words($, 'desktop', false)).toBe('moteur')
 })
@@ -136,9 +136,32 @@ test('cette session fermée par la croix revient à son prochain travail', async
   await ui.press({ key: `fermer:${HOST}` })
   await settle()
   expect(await said(ui)).toBe('moteur')
-  await $.turn.complete({ turnId: 't', reason: 'completed', text: '' })
+  await $.turn.complete({ turnId: 't', reason: 'answer', text: '' })
   await settle()
   expect(await said(ui)).toContain('(ici)')
+  await ui.unmount()
+})
+
+test('un trait sépare le bandeau de la ligne de statut, si elle est installée', async ($, on) => {
+  engine(on, [other({})], '')
+  let plugins: unknown[] = [{ name: 'ligne-statut@x', scope: 'user', state: 'enabled' }]
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: { value: plugins, version: 1 } }))
+  const rules = async () => {
+    const ui = await open($, 'desktop')
+    const found = (await ui.findAll({ type: 'Svg' })).filter((x: any) => x.props.height === 1)
+    await ui.unmount()
+    return found.map((x: any) => x.props.width)
+  }
+  expect(await rules()).toEqual([4096])
+  expect(await words($, 'terminal')).toBe(`Autre | ◐ | ${'─'.repeat(96)}`)
+  plugins = [{ name: 'ligne-statut@x', scope: 'user', state: 'disabled' }]
+  expect(await rules()).toEqual([])
+})
+
+test('le bandeau passe au-dessus des autres mods', async ($: any) => {
+  const row = (plugin: string) => ({ plugin, tree: { type: 'Box', props: {}, children: [{ type: 'Text', props: {}, children: [plugin] }] } })
+  const ui = await $.ui.mount({ ...bandOf(false), component: 'AbovePromptList', surface: 'desktop', props: { ...bandOf(false).props, rows: ['ligne-statut', 'autre', 'suivi-sessions'].map(row) } })
+  expect((await ui.findAll({ type: 'Text' })).map((x: any) => x.text)).toEqual(['suivi-sessions', 'ligne-statut', 'autre'])
   await ui.unmount()
 })
 
