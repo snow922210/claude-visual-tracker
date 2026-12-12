@@ -61,6 +61,22 @@ You can change these in `hooks/register.tsx`:
 - `ctxColor`: the colour thresholds.
 - `barW`: the width of the context bar.
 
+### Second mod: `suivi-sessions`
+
+A separate mod in the same repository: a small band above the prompt box that follows your other running sessions, so you don't have to open them. Its labels are in French.
+
+- **First line**: the session's title, its model and effort, and a cross to hide it. A hidden session comes back the next time it works.
+- **Second line**: a bar with one notch per step, then a state icon, the step in progress and the next one. Solid icons mean it is your turn: yellow when the session waits for an answer, red when it stopped, green when it is finished.
+- Nothing is shown when no other session is running. Four sessions at most, the ones waiting for you first.
+- **What it reads and stores.** It reads the app's session list and the local history files of those sessions, to find their steps. It stores only which sessions are shown or hidden, for the 30 most recent main sessions. Nothing leaves your computer.
+- It needs the Claude desktop app: the step list comes from there.
+
+```
+/plugin install suivi-sessions --marketplace snow922210/claude-visual-tracker
+```
+
+In the desktop app: **+**, then **Plugins**, as above.
+
 ---
 
 ## Français
@@ -110,3 +126,19 @@ Tu peux modifier ces valeurs dans `hooks/register.tsx` :
 - `USD_TO_EUR` : le taux de conversion du dollar en euro, utilisé pour l'affichage en français.
 - `ctxColor` : les seuils et les couleurs.
 - `barW` : la largeur de la barre de contexte.
+
+### Deuxième mod : `suivi-sessions`
+
+Un mod séparé, dans le même dépôt : un petit bandeau au-dessus de la zone de saisie qui suit tes autres sessions en cours, sans avoir à les ouvrir.
+
+- **Première ligne** : le titre de la session, son modèle et son effort, et une croix pour la masquer. Une session masquée revient la prochaine fois qu'elle travaille.
+- **Deuxième ligne** : une barre avec un cran par étape, puis le logo de l'état, l'étape en cours et la suivante. Un logo plein veut dire que c'est à toi d'agir : jaune si la session attend une réponse, rouge si elle s'est arrêtée, vert si elle a fini.
+- Rien ne s'affiche quand aucune autre session ne tourne. Quatre sessions au plus, celles qui t'attendent d'abord.
+- **Ce qu'il lit et mémorise.** Il lit la liste des sessions de l'app et l'historique local de ces sessions, pour y trouver leurs étapes. Il ne mémorise que les sessions affichées ou masquées, pour les 30 sessions principales les plus récentes. Rien ne sort de ton ordinateur.
+- Il lui faut l'app de bureau Claude : la liste d'étapes vient d'elle.
+
+```
+/plugin install suivi-sessions --marketplace snow922210/claude-visual-tracker
+```
+
+Dans l'app de bureau : **+**, puis **Plugins**, comme plus haut.
