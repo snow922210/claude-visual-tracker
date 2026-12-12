@@ -491,10 +491,15 @@ export const register: Register = on => {
       )
     }
 
-    // Entre deux sessions, un grand écart; autour du trait, un petit (mesuré le
-    // 12/12 sur capture: 35 px de chaque côté avec « lg », trop)
+    // Entre deux sessions, un grand écart; autour du trait, un petit. Mesuré le
+    // 12/12 sur capture (affichage à 125 %), avec « lg »: 28 px au-dessus du
+    // trait, 26 en dessous (14 de marge + les 12 que l'app met entre deux mods).
+    // Sur le bureau, « xs » vaut 8 px et un cran chiffré 10 px: -0,5 reprend
+    // 5 des 12 px de l'app, pour un écart égal des deux côtés. Ailleurs, les
+    // crans nommés valent 0 ligne en hauteur: rien à reprendre.
+    const isTight = isRuled && e.surface === 'desktop'
     return (
-      <Box flexDirection="column" width="100%" paddingX={2} paddingBottom={isRuled ? 'sm' : undefined} gap="sm">
+      <Box flexDirection="column" width="100%" paddingX={2} marginBottom={isTight ? -0.5 : undefined} gap="xs">
         <Box flexDirection="column" width="100%" gap="lg">
           {visible.map(row)}
           {list.length > MAX_ROWS ? <Text size="caption" color={LABEL}>{`+ ${list.length - MAX_ROWS} ${list.length - MAX_ROWS > 1 ? 'autres' : 'autre'}`}</Text> : null}

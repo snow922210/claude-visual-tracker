@@ -174,6 +174,23 @@ test('un trait sépare le bandeau de la ligne de statut, si elle est installée'
   expect(await rules()).toEqual([])
 })
 
+test('autour du trait, un petit écart égal des deux côtés, sur le bureau seulement', async ($, on) => {
+  engine(on, [other({})], '')
+  let plugins: unknown[] = [{ name: 'ligne-statut@x', scope: 'user', state: 'enabled' }]
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: { value: plugins, version: 1 } }))
+  const pulls = async (surface: string) => {
+    const ui = await open($, surface)
+    const found = (await ui.findAll({ type: 'Box' })).filter((x: any) => x.props.marginBottom !== undefined)
+    const gaps = (await ui.findAll({ type: 'Box' })).filter((x: any) => x.props.paddingX === 2).map((x: any) => x.props.gap)
+    await ui.unmount()
+    return [found.map((x: any) => x.props.marginBottom), gaps]
+  }
+  expect(await pulls('desktop')).toEqual([[-0.5], ['xs']])
+  expect(await pulls('terminal')).toEqual([[], ['xs']])
+  plugins = []
+  expect(await pulls('desktop')).toEqual([[], ['xs']])
+})
+
 test('le bandeau passe au-dessus des autres mods', async ($: any) => {
   const row = (plugin: string) => ({ plugin, tree: { type: 'Box', props: {}, children: [{ type: 'Text', props: {}, children: [plugin] }] } })
   const ui = await $.ui.mount({ ...bandOf(false), component: 'AbovePromptList', surface: 'desktop', props: { ...bandOf(false).props, rows: ['ligne-statut', 'autre', 'suivi-sessions'].map(row) } })
