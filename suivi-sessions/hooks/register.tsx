@@ -6,7 +6,7 @@ import { modelLabel } from './model'
 import { applyLines, split } from './plan'
 import type { Plan } from './plan'
 
-const rows = atom({ plugin: 'suivi-sessions', key: 'rows' } as const, [], { shape: 'rows-3' })
+const rows = atom({ plugin: 'suivi-sessions', key: 'rows' } as const, [], { shape: 'rows-4' })
 
 // Mêmes textes et couleurs que la ligne de statut (mod claude-visual-tracker)
 const RUN = '#D97757' // orange de Claude: en cours
@@ -17,6 +17,7 @@ const INSIDE = '#1f1e1d' // signe posé sur un logo plein
 const GREY = '#8a8a8a'
 const LABEL = '#9b9b98'
 const TITLE = '#c9c8c0'
+const HERE = '#ffffff' // « (ici) »: la session où l'on se trouve
 const BAR = '#5a5a58'
 const TODO = '#4a4a48' // cran d'une étape à venir
 
@@ -55,8 +56,10 @@ let isBusyReading = false
 
 let waited = 0
 let gap = EVERY.calm
+let isTurnOpen = false // cette session-ci travaille
 
-// Toutes les sessions en cours s'affichent, sauf celle où l'on se trouve.
+// Toutes les sessions en cours s'affichent, celle où l'on se trouve en premier
+// et seulement pendant qu'elle travaille (list_sessions ne la donne pas).
 // 'open': une session lancée d'ici reste jusqu'à la croix, une autre jusqu'à ce
 // que son résultat soit lu. 'closed': fermée par la croix pendant ce travail-ci;
 // 'away': ce travail est fini, elle reviendra au prochain.
@@ -159,7 +162,7 @@ async function findCards($: any): Promise<string> {
 // Où une session écrit son historique. L'application garde une fiche par session,
 // ouverte ou non: ~/.claude/sessions, lui, oublie une session dès qu'elle se ferme.
 // Elle dit aussi le modèle et l'effort choisis.
-type Card = { file?: string; model: string }
+type Card = { file?: string; title?: string; model: string }
 const known = new Map<string, Card>()
 
 async function cardOf($: any, id: string): Promise<Card> {
@@ -168,7 +171,7 @@ async function cardOf($: any, id: string): Promise<Card> {
     if (!cards) cards = await findCards($)
     if (!cards) return last
     const s = JSON.parse(await $.fs.read(`${cards}/${id}.json`))
-    const card: Card = { file: last.file, model: modelLabel(s.model, s.effort) }
+    const card: Card = { file: last.file, title: typeof s.title === 'string' ? s.title : last.title, model: modelLabel(s.model, s.effort) }
     if (typeof s.cliSessionId === 'string' && typeof s.cwd === 'string') {
       card.file = `${await config($)}/projects/${s.cwd.replace(/[^a-zA-Z0-9]/g, '-')}/${s.cliSessionId}.jsonl`
     }
@@ -269,7 +272,7 @@ async function look($: any): Promise<void> {
     if (shown.get(s.sessionId) !== 'open') continue
     const card = await cardOf($, s.sessionId)
     const plan = await follow($, s.sessionId, card.file)
-    seen.push({ id: s.sessionId, title: s.title ?? 'Session', model: card.model, mark: markOf(s, plan), ...split(plan) })
+    seen.push({ id: s.sessionId, title: s.title ?? 'Session', model: card.model, mark: markOf(s, plan), isHere: false, ...split(plan) })
   }
   if (isChanged) await saveShown($)
   for (const id of tracks.keys()) {
@@ -278,7 +281,10 @@ async function look($: any): Promise<void> {
     known.delete(id)
   }
   seen.sort((a, b) => (a.id < b.id ? -1 : 1))
-  gap = seen.some(r => r.mark === 'working' || r.mark === 'ask') ? EVERY.busy : EVERY.calm
+  const card = await cardOf($, host)
+  const plan = await follow($, host, card.file)
+  seen.unshift({ id: host, title: card.title ?? 'Session', model: card.model, mark: 'working', isHere: true, ...split(plan) })
+  gap = isTurnOpen || seen.some(r => !r.isHere && (r.mark === 'working' || r.mark === 'ask')) ? EVERY.busy : EVERY.calm
   // On n'écrit que ce qui change: sinon le rond repartirait de zéro à chaque lecture
   // Une ligne fermée pendant la lecture ne doit pas revenir.
   const list = seen.filter(r => shown.get(r.id) !== 'closed')
@@ -377,20 +383,33 @@ export const register: Register = on => {
         saveShown($).catch(() => undefined)
       }
       refresh($)
-    } else if ( /^mcp__ccd_session(_mgmt)?__(start|stop|archive)_session$/.test(e.tool)) refresh($)
+    } else if (/^mcp__ccd_(session(_mgmt)?__(start|stop|archive)_session|turn__(update_plan|wrap_up))$/.test(e.tool)) refresh($)
     return r
   }).catch(($, e, next) => next(e))
 
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      isTurnOpen = true
+      refresh($)
+    }
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      isTurnOpen = false
+      // Fermée par la croix: elle revient au prochain travail
+      if (host && shown.delete(host)) saveShown($).catch(() => undefined)
+    }
     refresh($)
     return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const list = await read($, rows)
+    const list = (await read($, rows)).filter(r => !r.isHere || e.props.isWorking)
     if (e.props.hasSurvey || list.length === 0) return next(e)
-    // Trop de sessions: celles qui attendent, sont arrêtées ou travaillent d'abord
-    const urgent = [...list].sort((a, b) => RANK[a.mark] - RANK[b.mark]).slice(0, MAX_ROWS)
+    // Trop de sessions: celle-ci, puis celles qui attendent, sont arrêtées ou travaillent d'abord
+    const urgent = [...list].sort((a, b) => Number(b.isHere) - Number(a.isHere) || RANK[a.mark] - RANK[b.mark]).slice(0, MAX_ROWS)
     const visible = list.filter(r => urgent.includes(r))
     const ui: any = $.ui.resolve(e)
     const { Box, Text, Button } = ui
@@ -410,8 +429,15 @@ export const register: Register = on => {
       return (
         <Box key={r.id} flexDirection="column" gap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" gap={2} width="100%">
-            <Box flexShrink={1} minWidth={0} overflow="hidden">
-              <Text size="caption" maxLines={1} color={TITLE}>{r.title}</Text>
+            <Box flexDirection="row" alignItems="center" gap={1} flexShrink={1} minWidth={0} overflow="hidden">
+              <Box flexShrink={1} minWidth={0} overflow="hidden">
+                <Text size="caption" maxLines={1} color={TITLE}>{r.title}</Text>
+              </Box>
+              {r.isHere ? (
+                <Box flexShrink={0}>
+                  <Text size="caption" maxLines={1} color={HERE}>(ici)</Text>
+                </Box>
+              ) : null}
             </Box>
             {r.model ? draw('sep', SEP, '|', 5, '│', BAR) : null}
             {r.model ? (

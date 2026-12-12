@@ -8,6 +8,7 @@ export type Row = {
   title: string
   model: string // « Sonnet 5.5 · Moyen », '' si inconnu
   mark: Mark
+  isHere: boolean // la session où l'on se trouve
   past: number // nombre d'étapes finies
   now: string // nom de l'étape en cours ('' si inconnu)
   next: string // nom de l'étape suivante ('' s'il n'y en a pas)

@@ -34,12 +34,12 @@ const ENV: Record<string, string> = {
   USERPROFILE: 'C:/u',
 }
 const path = (e: any) => String(e.path).replace(/\\/g, '/')
-const BAND = {
+const bandOf = (isWorking: boolean) => ({
   plugin: 'suivi-sessions',
   component: 'AbovePrompt',
   requestId: 'band',
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
-} as const
+  props: { hasSurvey: false, isCollapsed: false, isWorking, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+}) as const
 
 function engine(on: any, kids: unknown[], lines: string, own = '', kept: Record<string, unknown> = {}) {
   mock.store(on, kept)
@@ -60,7 +60,7 @@ function engine(on: any, kids: unknown[], lines: string, own = '', kept: Record<
     value: path(e).endsWith(`C:/u/AppData/Local/Claude-Data/app/claude-code-sessions/compte/org/${KID}.json`)
       ? JSON.stringify({ cliSessionId: 's', cwd: 'C:\\a_b\\.c', model: 'claude-sonnet-5-5', effort: 'medium' })
       : path(e).endsWith(`${HOST}.json`)
-        ? JSON.stringify({ cliSessionId: 'moi', cwd: 'C:\\a' })
+        ? JSON.stringify({ cliSessionId: 'moi', cwd: 'C:\\a', title: 'Ma session', model: 'claude-opus-5-5', effort: 'xhigh' })
         : path(e).endsWith('C:/u/.claude/projects/C--a/moi.jsonl') ? own
           : path(e).endsWith('C:/u/.claude/projects/C--a-b--c/s.jsonl') ? lines : '',
   }))
@@ -82,14 +82,14 @@ async function said(ui: any): Promise<string> {
   return out.length > 1 && out.at(-1) === 'moteur' ? out.slice(0, -1).join(' | ') : out.join(' | ')
 }
 
-async function open($: any, surface: string): Promise<any> {
+async function open($: any, surface: string, isWorking = false): Promise<any> {
   await $.session.start({ cwd: '/', surface, isInteractive: true })
   await settle()
-  return $.ui.mount({ ...BAND, surface })
+  return $.ui.mount({ ...bandOf(isWorking), surface })
 }
 
-async function words($: any, surface: string): Promise<string> {
-  const ui = await open($, surface)
+async function words($: any, surface: string, isWorking = false): Promise<string> {
+  const ui = await open($, surface, isWorking)
   const text = await said(ui)
   await ui.unmount()
   return text
@@ -108,9 +108,43 @@ test('le terminal, sans dessin, écrit des signes', async ($, on) => {
 const OTHER = 'local_dddddddd'
 const other = (more: object) => kid({ sessionId: OTHER, startedBy: 'local_x', title: 'Autre', ...more })
 
-test('toute session en cours s affiche, même lancée d ailleurs, sauf celle-ci', async ($, on) => {
-  engine(on, [other({}), kid({ sessionId: HOST, title: 'Ici' })], '')
+test('toute session en cours s affiche, même lancée d ailleurs', async ($, on) => {
+  engine(on, [other({})], '')
   expect(await words($, 'desktop')).toBe('Autre')
+})
+
+test('cette session s affiche en premier, avec (ici), pendant qu elle travaille', async ($, on) => {
+  engine(on, [other({})], '', `${call('a', { items })}\n`)
+  expect(await words($, 'terminal', true)).toBe('Ma session | (ici) | │ | Opus 5.5 · Extra | ▱▱▱▱▱▱ | ◐ | Lire | → | ○ | Reproduire | Autre | ◐')
+  expect(await words($, 'desktop', false)).toBe('Autre')
+})
+
+test('cette session s affiche même seule, et (ici) est blanc', async ($, on) => {
+  engine(on, [], '')
+  const ui = await open($, 'desktop', true)
+  expect(await said(ui)).toBe('Ma session | (ici) | Opus 5.5 · Extra')
+  const here = (await ui.findAll({ type: 'Text' })).filter((x: any) => x.text === '(ici)')
+  expect(here.map((x: any) => x.props.color)).toEqual(['#ffffff'])
+  await ui.unmount()
+  expect(await words($, 'desktop', false)).toBe('moteur')
+})
+
+test('cette session fermée par la croix revient à son prochain travail', async ($, on) => {
+  engine(on, [], '')
+  on('turn.complete', () => ({ text: '' }))
+  const ui = await open($, 'desktop', true)
+  await ui.press({ key: `fermer:${HOST}` })
+  await settle()
+  expect(await said(ui)).toBe('moteur')
+  await $.turn.complete({ turnId: 't', reason: 'completed', text: '' })
+  await settle()
+  expect(await said(ui)).toContain('(ici)')
+  await ui.unmount()
+})
+
+test('trop de sessions: celle-ci reste visible', async ($, on) => {
+  engine(on, ['1', '2', '3', '4'].map(n => other({ sessionId: `local_${n}`, title: `S${n}`, state: 'needs_input' })), '')
+  expect(await words($, 'desktop', true)).toBe('Ma session | (ici) | Opus 5.5 · Extra | S1 | S2 | S3 | + 1 autre')
 })
 
 test('une session d ailleurs à l arrêt, ou archivée, ne s affiche pas', async ($, on) => {

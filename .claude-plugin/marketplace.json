@@ -3,6 +3,6 @@
   "owner": { "name": "snow922210" },
   "plugins": [
     { "name": "ligne-statut", "source": "./", "description": "Status line: context, session and prompt cost, 5h and 7d limits (FR/EN)" },
-    { "name": "suivi-sessions", "source": "./suivi-sessions", "description": "Follow your other running sessions: current step, next step, state (labels in French)" }
+    { "name": "suivi-sessions", "source": "./suivi-sessions", "description": "Follow your running sessions: current step, next step, state (labels in French)" }
   ]
 }
